@@ -1,5 +1,6 @@
 import { mountBookContent } from './reader-content.mjs';
 import { mountReaderQuotes } from './reader-quotes.mjs';
+import { mountReadingPace } from './reader-pace.mjs';
 import { trackReading } from './reader-activity.mjs';
 import { mountReaderScroll } from './reader-scroll.mjs';
 import { mountReaderAppearance } from './reader-appearance.mjs';
@@ -37,10 +38,16 @@ const quotes = await mountReaderQuotes({
   local, text, jump: (page, paragraph) => content.jump(page, paragraph),
   translate: (...args) => t(...args),
 });
+const pace = mountReadingPace((...args) => t(...args));
 const content = mountBookContent({
   local, text, title, label, previous, next, chapterSelect,
   sentinel: document.querySelector('#next-fragment'),
-  scrollTo, setProgress,
+  scrollTo,
+  setProgress(value) {
+    setProgress(value);
+    pace.update(value);
+  },
+  onJump: pace.restart,
   onChange(book, bookId) {
     quotes.setBook(book, bookId);
   },
@@ -108,6 +115,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     appearance.setLanguage(t);
     renderAccess();
     quotes.render();
+    pace.render();
   }
   if (changes.readerAppearance) appearance.apply(changes.readerAppearance.newValue);
   if (changes.book) {
@@ -123,6 +131,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
 localizeDocument(language, t);
 await loadBook(openQuotes);
 if (openQuotes) quotes.open(scrollTo);
+trackReading(duration => {
+  if (text.getBoundingClientRect().top < window.innerHeight && !document.querySelector('#quotes').open) {
+    pace.tick(duration);
+  }
+  if (accessResult?.group) {
+    chrome.runtime.sendMessage({ type: 'reading-time', duration }).catch(() => {});
+  }
+});
 if (domain) {
   renderAccess();
   try {
@@ -131,11 +147,6 @@ if (domain) {
       type: 'show',
       countOpening: navigation?.type === 'navigate',
     });
-    if (accessResult?.group) {
-      trackReading(duration => {
-        chrome.runtime.sendMessage({ type: 'reading-time', duration }).catch(() => {});
-      });
-    }
   } catch {
     checkFailed = true;
   }

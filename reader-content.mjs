@@ -2,7 +2,7 @@ import { bookIdentity, pageParagraphs } from './book-position.mjs';
 
 const readingLine = 40;
 
-export function mountBookContent({ local, text, title, label, previous, next, chapterSelect, sentinel, scrollTo, setProgress, onChange }) {
+export function mountBookContent({ local, text, title, label, previous, next, chapterSelect, sentinel, scrollTo, setProgress, onJump, onChange }) {
   let book, bookId, legacyKey;
   let generation = 0;
   let loading = false;
@@ -80,6 +80,7 @@ export function mountBookContent({ local, text, title, label, previous, next, ch
     const target = paragraphs.find(el => Number(el.dataset.page) === page && Number(el.dataset.paragraph) === paragraphIndex)
       ?? paragraphs[0];
     remember(target);
+    onJump?.();
     observer.unobserve(sentinel);
     observer.observe(sentinel);
     if (shouldScroll) {

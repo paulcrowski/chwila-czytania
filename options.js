@@ -4,15 +4,16 @@ import { appError, checkResponse, errorText, localizeDocument, translator } from
 import { importBook } from './book-import.mjs';
 
 const local = chrome.storage.local;
-const { sites, limits = MINUTES, book: savedBook, language = 'pl', waitSeconds = DEFAULT_WAIT_SECONDS } =
+const { sites, limits: storedLimits, book: savedBook, language = 'pl', waitSeconds = DEFAULT_WAIT_SECONDS } =
   await local.get(['sites', 'limits', 'book', 'language', 'waitSeconds']);
 let currentLanguage = language;
 let current = savedBook;
 let t = translator(language);
 let savedSites = sites;
+const limits = { ...MINUTES, ...storedLimits };
 let savedLimits = limits;
 let savedWaitSeconds = waitSeconds;
-let draftSites = structuredClone(sites ?? EXAMPLE_SITES);
+let draftSites = structuredClone({ ...EMPTY_SITES, ...(sites ?? EXAMPLE_SITES) });
 let saving = false;
 
 const save = document.querySelector('#save');
@@ -47,7 +48,7 @@ function pendingSites(includeEntry) {
 function updateState() {
   const minutes = limitValues();
   const dirty = !savedSites
-    || groups.some(group => fields[group].entry.value.trim() || draftSites[group].join() !== savedSites[group].join())
+    || groups.some(group => fields[group].entry.value.trim() || draftSites[group].join() !== (savedSites[group] ?? []).join())
     || Object.keys(MINUTES).some(group => minutes[group] !== String(savedLimits[group]))
     || waitInput.value !== String(savedWaitSeconds);
 
@@ -116,7 +117,7 @@ function confirmation(nextSites, nextLimits, nextWaitSeconds) {
   }
   const removed = Object.values(savedSites ?? EMPTY_SITES).flat().filter(domain => !Object.values(nextSites).flat().includes(domain));
   if (removed.length) changes.push(t('domainRemoved', removed.join(', ')));
-  for (const [group, name] of [['short', 'group1'], ['long', 'group2']]) {
+  for (const [group, name] of Object.entries({ short: 'group1', long: 'group2', group3: 'group3', group4: 'group4' })) {
     if (nextLimits[group] !== savedLimits[group]) changes.push(t('newLimit', t(name), nextLimits[group]));
   }
   if (nextWaitSeconds !== savedWaitSeconds) {
@@ -130,6 +131,10 @@ for (const group of groups) {
   if (minutes) {
     minutes.value = limits[group];
     minutes.addEventListener('input', onChange);
+    minutes.addEventListener('invalid', () => {
+      const section = fieldset.closest('details');
+      if (section) section.open = true;
+    });
   }
   entry.addEventListener('input', onChange);
   entry.addEventListener('keydown', event => {

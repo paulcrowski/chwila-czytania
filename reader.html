@@ -11,6 +11,7 @@
 <body class="reader-page">
   <div id="scroll-progress" aria-hidden="true" hidden></div>
   <main>
+    <p id="reading-pace" class="reading-pace"></p>
     <header>
       <span>Chwila czytania</span>
       <a href="options.html" target="_blank" rel="noopener" data-i18n="settings">Ustawienia</a>
@@ -43,6 +44,7 @@
     <details id="quotes" class="reader-quotes">
       <summary data-i18n="savedQuotes">Zapisane cytaty</summary>
       <p id="quote-empty" data-i18n="quoteEmpty">Zaznacz tekst książki i wybierz „Zapisz cytat”.</p>
+      <button id="export-quotes" type="button" data-i18n="exportQuotes" hidden>Eksportuj wszystkie cytaty (.md)</button>
       <ul id="quote-list"></ul>
     </details>
     <nav aria-label="Nawigacja książki" data-i18n-aria-label="bookNav">

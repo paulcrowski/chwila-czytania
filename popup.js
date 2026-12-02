@@ -35,8 +35,8 @@ function domainFromTab(url) {
 
 function ruleLabel(group) {
   if (group === 'block') return t('block');
-  const minutes = (settings.limits ?? MINUTES)[group];
-  return t(group === 'short' ? 'group1' : 'group2') + ' · ' + minutes + ' min';
+  const minutes = settings.limits?.[group] ?? MINUTES[group];
+  return t(({ short: 'group1', long: 'group2' })[group] ?? group) + ' · ' + minutes + ' min';
 }
 
 function renderRule() {
@@ -120,7 +120,7 @@ function render() {
   const rows = [];
   for (const group of Object.keys(MINUTES)) {
     const session = access[group];
-    if (!sites[group].length || sessionState(session, now) !== 'active') continue;
+    if (!sites[group]?.length || sessionState(session, now) !== 'active') continue;
     const minutes = session.minutes ?? MINUTES[group];
 
     const remaining = Math.ceil((session.endAt - now) / 1000);

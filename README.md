@@ -20,7 +20,7 @@ Reguły obejmują także subdomeny. Możesz dodać kilka domen po przecinku lub 
 | **Zawsze blokuj** | Czytnik otwiera się od razu. |
 | **Limit dzienny** | Najpierw otwiera się czytnik. Po ustawionym czasie możesz kliknąć **Otwórz portal**, żeby uruchomić minutnik. |
 
-Możesz ustawić dwie grupy z własnymi limitami. Domeny w jednej grupie dzielą jedną sesję dziennie. Domyślne limity to 10 i 15 minut, a domyślny czas oczekiwania to 30 sekund. Przy 0 sekundach przycisk **Otwórz portal** jest dostępny od razu.
+Możesz ustawić cztery grupy z własnymi limitami. Grupy 3 i 4 są zwinięte pod **Więcej grup limitów**. Domeny w jednej grupie dzielą jedną sesję dziennie. Domyślne limity to 10 i 15 minut, a domyślny czas oczekiwania to 30 sekund. Przy 0 sekundach przycisk **Otwórz portal** jest dostępny od razu.
 
 Czas sesji na portalu biegnie także w tle. Pod ikoną dodatku widać pozostały czas, a po upływie limitu otwarte strony z tej grupy wracają do czytnika.
 
@@ -29,6 +29,8 @@ Czas sesji na portalu biegnie także w tle. Pod ikoną dodatku widać pozostały
 Wczytaj **EPUB bez DRM** lub **TXT w UTF-8** albo zacznij od przykładowego tekstu. Kolejne fragmenty doczytują się przy przewijaniu. Czytnik zapamiętuje ostatni akapit osobno dla każdej książki. W EPUB możesz przejść do rozdziału z listy. W menu **Wygląd czytania** ustawisz rozmiar tekstu i wybierzesz tło Papier, Noc lub System.
 
 Zaznacz fragment i kliknij **Zapisz cytat**. Cytaty z tytułami książek znajdziesz pod **Zapisane cytaty** w czytniku i menu dodatku. Zostają po zmianie książki. Po ponownym wczytaniu tego samego pliku przy cytacie zobaczysz **Przejdź do fragmentu**.
+
+Czytnik pokazuje procent książki i szacowany czas do końca na podstawie tempa bieżącej sesji. W **Zapisanych cytatach** możesz wyeksportować cały zbiór do Markdown.
 
 Jeśli szukasz przykładowej lektury, możesz przygotować TXT z [*The Machine Stops* E.M. Forstera (PDF ze Stanforda)](https://hci.stanford.edu/courses/cs047n/readings/forster.pdf).
 

@@ -51,8 +51,9 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 async function refresh() {
   const { sites = EMPTY_SITES, access = {}, limits = MINUTES, waitSeconds = DEFAULT_WAIT_SECONDS } =
     await local.get(['sites', 'access', 'limits', 'waitSeconds']);
-  await syncAllowRules(sites, access);
-  return { sites, access, limits, waitSeconds };
+  const configured = { ...EMPTY_SITES, ...sites };
+  await syncAllowRules(configured, access);
+  return { sites: configured, access, limits: { ...MINUTES, ...limits }, waitSeconds };
 }
 
 async function replaceRedirects(sites) {
@@ -219,7 +220,8 @@ async function updateQuotes(message) {
 async function handle(message, sender) {
   if (message.type === 'save-sites' && sender.url === chrome.runtime.getURL('options.html')) {
     const config = await local.get(['sites', 'access', 'limits', 'waitSeconds']);
-    const { limits = MINUTES, waitSeconds = DEFAULT_WAIT_SECONDS } = config;
+    const { waitSeconds = DEFAULT_WAIT_SECONDS } = config;
+    const limits = { ...MINUTES, ...config.limits };
     if (message.expectedSites !== undefined && (
       JSON.stringify(message.expectedSites) !== JSON.stringify(config.sites ?? null)
       || JSON.stringify(message.expectedLimits) !== JSON.stringify(limits)
@@ -229,7 +231,7 @@ async function handle(message, sender) {
     }
     const nextLimits = message.limits ? readLimits(message.limits) : limits;
     const nextWaitSeconds = message.waitSeconds === undefined ? waitSeconds : readWaitSeconds(message.waitSeconds);
-    await saveSiteConfiguration(config, message.sites, nextLimits, nextWaitSeconds);
+    await saveSiteConfiguration(config, { ...EMPTY_SITES, ...message.sites }, nextLimits, nextWaitSeconds);
     return {};
   }
 
@@ -241,7 +243,7 @@ async function handle(message, sender) {
 
     const config = await local.get(['sites', 'access', 'limits', 'waitSeconds']);
     const { sites = EMPTY_SITES, access = {}, limits = MINUTES } = config;
-    const fields = Object.fromEntries(Object.entries(sites).map(([key, domains]) => {
+    const fields = Object.fromEntries(Object.entries({ ...EMPTY_SITES, ...sites }).map(([key, domains]) => {
       const next = domains.filter(item => key === group || item !== domain);
       if (key === group && !next.includes(domain)) next.push(domain);
       return [key, next.join('\n')];
@@ -251,7 +253,7 @@ async function handle(message, sender) {
       throw appError('permissionMissing');
     }
 
-    await saveSiteConfiguration(config, nextSites, limits);
+    await saveSiteConfiguration(config, nextSites, { ...MINUTES, ...limits });
     return { group, active: sessionState(access[group], Date.now()) === 'active' };
   }
 

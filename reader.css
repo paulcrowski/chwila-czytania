@@ -240,3 +240,19 @@
   display: inline-block;
   padding-inline: 0.55rem;
 }
+
+.reading-pace {
+  position: sticky;
+  z-index: 1;
+  top: 3px;
+  margin: 0;
+  padding: 0.35rem 0;
+  background: var(--paper);
+  color: var(--muted);
+  font: 0.85rem system-ui, sans-serif;
+  text-align: right;
+}
+
+#export-quotes {
+  margin-top: 0.6rem;
+}

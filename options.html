@@ -74,6 +74,36 @@
         </div>
       </fieldset>
 
+      <details class="extra-groups">
+        <summary data-i18n="extraGroups">Więcej grup limitów</summary>
+        <fieldset data-group="group3">
+          <legend data-i18n="group3">Grupa 3</legend>
+          <label class="limit" for="group3-minutes">
+            <span data-i18n="dailyLimit">Limit dzienny</span>
+            <input id="group3-minutes" type="number" min="1" max="1440" step="1" required aria-describedby="limits-note">
+            <span>min</span>
+          </label>
+          <ul id="group3-domains" class="domains" aria-label="Domeny w grupie 3" data-i18n-aria-label="group3Domains"></ul>
+          <div class="domain-entry">
+            <input id="group3-add" type="text" aria-label="Domeny do grupy 3" data-i18n-aria-label="domainForGroup3" placeholder="np. example.org" data-i18n-placeholder="exampleGroup3" autocomplete="off" spellcheck="false">
+            <button type="button" class="add" aria-label="Dodaj domeny do grupy 3" data-i18n-aria-label="addToGroup3" data-i18n="add">Dodaj</button>
+          </div>
+        </fieldset>
+        <fieldset data-group="group4">
+          <legend data-i18n="group4">Grupa 4</legend>
+          <label class="limit" for="group4-minutes">
+            <span data-i18n="dailyLimit">Limit dzienny</span>
+            <input id="group4-minutes" type="number" min="1" max="1440" step="1" required aria-describedby="limits-note">
+            <span>min</span>
+          </label>
+          <ul id="group4-domains" class="domains" aria-label="Domeny w grupie 4" data-i18n-aria-label="group4Domains"></ul>
+          <div class="domain-entry">
+            <input id="group4-add" type="text" aria-label="Domeny do grupy 4" data-i18n-aria-label="domainForGroup4" placeholder="np. example.org" data-i18n-placeholder="exampleGroup4" autocomplete="off" spellcheck="false">
+            <button type="button" class="add" aria-label="Dodaj domeny do grupy 4" data-i18n-aria-label="addToGroup4" data-i18n="add">Dodaj</button>
+          </div>
+        </fieldset>
+      </details>
+
       <p id="limits-note" data-i18n="limitsNote">Każda grupa ma jedną wspólną sesję dziennie. Minutnik działa też w tle. Zmiana limitu obowiązuje od następnej sesji.</p>
 
       <fieldset>
@@ -83,7 +113,7 @@
           <input id="wait-seconds" type="number" min="0" step="1" required aria-describedby="wait-note">
           <span>s</span>
         </label>
-        <p id="wait-note" data-i18n="waitNote">Dotyczy obu grup czasowych. Przy 0 przycisk jest dostępny od razu. Kliknięcie uruchamia minutnik.</p>
+        <p id="wait-note" data-i18n="waitNote">Dotyczy wszystkich grup czasowych. Przy 0 przycisk jest dostępny od razu. Kliknięcie uruchamia minutnik.</p>
       </fieldset>
     </form>
 

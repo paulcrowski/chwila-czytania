@@ -20,7 +20,7 @@ Rules cover subdomains. Enter several domains separated by commas, or use **Add 
 | **Always block** | The reader opens immediately. |
 | **Daily limit** | The reader opens first. After the configured wait, click **Open site** to start the timer. |
 
-You can set two groups with custom limits. Sites in the same group share one session per day. The default limits are 10 and 15 minutes, with a 30-second wait. Set the wait to 0 seconds to make **Open site** available immediately.
+You can set four groups with custom limits. Groups 3 and 4 are collapsed under **More limit groups**. Sites in the same group share one session per day. The default limits are 10 and 15 minutes, with a 30-second wait. Set the wait to 0 seconds to make **Open site** available immediately.
 
 The site timer keeps running in the background. Click the extension icon to see the remaining time. When the timer runs out, open sites in that group return to the reader.
 
@@ -29,6 +29,8 @@ The site timer keeps running in the background. Click the extension icon to see 
 Import a **DRM-free EPUB** or a **UTF-8 TXT** file, or start with the included sample. Keep scrolling to load more text. The reader remembers the last paragraph in each book. For EPUB books, use the chapter picker to jump to a chapter. Open **Reading appearance** to adjust text size and choose Paper, Night, or System.
 
 Select a passage and click **Save quote**. Find it with its book title under **Saved quotes** in the reader and the extension menu. Quotes stay in your collection when you switch books. Reimport the same file to use **Go to excerpt**.
+
+The reader shows book progress and estimates the remaining reading time from your current session. Use **Saved quotes** to export the entire collection as Markdown.
 
 For a reading suggestion, you can prepare a TXT file from [E. M. Forster’s *The Machine Stops* (Stanford PDF)](https://hci.stanford.edu/courses/cs047n/readings/forster.pdf).
 

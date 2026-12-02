@@ -183,3 +183,10 @@
 #language-status {
   margin: 0.35rem 0 0;
 }
+
+.extra-groups > summary {
+  width: fit-content;
+  padding-block: 0.5rem;
+  color: var(--accent);
+  cursor: pointer;
+}

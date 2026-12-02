@@ -1,10 +1,10 @@
 import { appError } from './i18n.mjs';
 
 export const DEFAULT_WAIT_SECONDS = 30;
-export const MINUTES = { short: 10, long: 15 };
+export const MINUTES = { short: 10, long: 15, group3: 20, group4: 30 };
 export const MAX_MINUTES = 1440;
-export const BUCKETS = { block: 0, short: 1, long: 2 };
-export const EMPTY_SITES = { block: [], short: [], long: [] };
+export const BUCKETS = { block: 0, short: 1, long: 2, group3: 3, group4: 4 };
+export const EMPTY_SITES = { block: [], short: [], long: [], group3: [], group4: [] };
 export const EXAMPLE_SITES = {
   block: ['wyborcza.pl'],
   short: ['onet.pl'],
@@ -15,7 +15,7 @@ export function readSites(fields) {
   const sites = structuredClone(EMPTY_SITES);
   const existing = [];
   for (const group of Object.keys(sites)) {
-    for (const entry of fields[group].split(/[\s,]+/).filter(Boolean)) {
+    for (const entry of (fields[group] ?? '').split(/[\s,]+/).filter(Boolean)) {
       let url;
       try {
         url = new URL(/^https?:\/\//i.test(entry) ? entry : 'https://' + entry);
@@ -49,7 +49,7 @@ export function domainOrigins(domain) {
 export function readLimits(values) {
   const limits = {};
   for (const group of Object.keys(MINUTES)) {
-    const raw = String(values[group] ?? '').trim();
+    const raw = String(values[group] ?? (group.startsWith('group') ? MINUTES[group] : '')).trim();
     const minutes = Number(raw);
     if (!/^\d+$/.test(raw) || minutes < 1 || minutes > MAX_MINUTES) {
       throw appError('limitsInvalid', MAX_MINUTES);

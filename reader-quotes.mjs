@@ -5,6 +5,7 @@ const MAX_QUOTE_LENGTH = 4_000;
 export async function mountReaderQuotes({ local, text, jump, translate }) {
   const details = document.querySelector('#quotes');
   const list = document.querySelector('#quote-list');
+  const exportButton = document.querySelector('#export-quotes');
   const empty = document.querySelector('#quote-empty');
   const actions = document.querySelector('#quote-actions');
   const save = document.querySelector('#save-quote');
@@ -14,6 +15,7 @@ export async function mountReaderQuotes({ local, text, jump, translate }) {
 
   function render() {
     empty.hidden = quotes.length > 0;
+    exportButton.hidden = !quotes.length;
     const rows = quotes.map(quote => {
       const row = document.createElement('li');
       const excerpt = document.createElement('blockquote');
@@ -46,6 +48,30 @@ export async function mountReaderQuotes({ local, text, jump, translate }) {
     });
     list.replaceChildren(...rows);
   }
+
+  exportButton.addEventListener('click', async () => {
+    const allQuotes = (await local.get('quotes')).quotes ?? [];
+    if (!allQuotes.length) return;
+    const groups = new Map();
+    for (const quote of allQuotes) {
+      const group = groups.get(quote.bookId) ?? [];
+      group.push(quote);
+      groups.set(quote.bookId, group);
+    }
+    const clean = value => value.replaceAll('<', '&lt;');
+    const sections = [...groups.values()].map(group => {
+      const title = clean(group[0].title).replace(/\s+/g, ' ');
+      const excerpts = group.map(quote => clean(quote.text).split(/\r?\n/).map(line => '> ' + line).join('\n'));
+      return ['## ' + title, ...excerpts].join('\n\n');
+    });
+    const markdown = ['# ' + translate('savedQuotes'), ...sections].join('\n\n') + '\n';
+    const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'chwila-czytania-cytaty.md';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  });
 
   function showStatus(key) {
     clearTimeout(statusTimer);

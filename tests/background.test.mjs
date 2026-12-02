@@ -4,7 +4,7 @@ import { makeBook } from '../book.mjs';
 
 const sites = readSites({ block: 'wyborcza.pl', short: 'https://www.onet.pl/sport\nexample.com', long: 'gazeta.pl' });
 assert.deepEqual(sites.short, ['onet.pl', 'example.com']);
-assert.deepEqual(readLimits({ short: '1', long: 1440 }), { short: 1, long: 1440 });
+assert.deepEqual(readLimits({ short: '1', long: 1440 }), { short: 1, long: 1440, group3: 20, group4: 30 });
 for (const short of [0, 1441, '', '1.5', 'abc']) {
   assert.throws(() => readLimits({ short, long: 15 }), /pełną liczbę/);
 }
