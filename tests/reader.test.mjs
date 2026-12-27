@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 const elements = new Map();
 function element(selector) {
   if (!elements.has(selector)) {
@@ -94,7 +95,12 @@ const book = {
 };
 await chrome.storage.local.set({ book, page: 0 });
 notifyStorage({ book: { newValue: book }, page: { newValue: 0 } }, 'local');
-await new Promise(resolve => setImmediate(resolve));
+// Chapter options appear before the asynchronous book identity and position lookup finish.
+const deadline = performance.now() + 2000;
+while (element('#text').children[0]?.textContent !== book.pages[0] && performance.now() < deadline) {
+  await delay(5);
+}
+assert.equal(element('#text').children[0]?.textContent, book.pages[0]);
 assert.equal(element('#chapter-picker').hidden, false);
 assert.equal(element('#chapter').children.length, 2);
 element('#chapter').value = '2';
