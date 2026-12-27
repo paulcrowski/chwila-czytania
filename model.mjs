@@ -110,17 +110,49 @@ export function dayKey(date) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
 }
 
-export function newSession(group, now, minutes = MINUTES[group]) {
-  const midnight = new Date(now);
-  midnight.setHours(24, 0, 0, 0);
+export const CHECKPOINT_MS = 30_000;
+
+export function newSession(group, now, minutes = MINUTES[group], domain) {
   return {
     day: dayKey(new Date(now)),
-    endAt: Math.min(now + minutes * 60_000, +midnight),
+    domain, minutes, startAt: now,
+    remainingMs: minutes * 60_000,
+    runningSince: null,
     closed: false,
+  };
+}
+
+export function remainingTime(session, now) {
+  if (!session || session.closed || session.day !== dayKey(new Date(now))) return 0;
+  // v0.1.14 stored a wall-clock deadline. Preserve only the unspent part.
+  if (session.remainingMs === undefined) return Math.max(0, session.endAt - now);
+  if (session.runningSince == null) return session.remainingMs;
+  const delta = Math.max(0, now - session.runningSince);
+  // An alarm delayed by more than a full extra interval usually means sleep.
+  return Math.max(0, session.remainingMs - (delta > 2 * CHECKPOINT_MS ? CHECKPOINT_MS : delta));
+}
+
+// An unlocked group can be paused. Only the foreground group has a runningSince.
+export function syncSession(current, now, domain, sameBrowserSession) {
+  if (!current || current.closed) return current;
+  const session = sameBrowserSession ? current : { ...current, runningSince: null };
+  const remainingMs = remainingTime(session, now);
+  const running = Boolean(domain && remainingMs > 0);
+  // Avoid writing to disk for every navigation in an unchanged foreground tab.
+  if (sameBrowserSession && current.remainingMs !== undefined && remainingMs > 0) {
+    if (!running && current.runningSince === null) return current;
+    if (running && current.domain === domain && current.runningSince != null &&
+        now >= current.runningSince && now - current.runningSince < CHECKPOINT_MS) return current;
+  }
+  const { endAt, ...fields } = session;
+  return {
+    ...fields, domain: domain ?? current.domain, remainingMs,
+    runningSince: running ? now : null,
+    closed: remainingMs === 0,
   };
 }
 
 export function sessionState(session, now) {
   if (!session || session.day !== dayKey(new Date(now))) return 'ready';
-  return session.endAt > now && !session.closed ? 'active' : 'used';
+  return remainingTime(session, now) > 0 ? 'active' : 'used';
 }

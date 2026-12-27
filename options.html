@@ -104,7 +104,7 @@
         </fieldset>
       </details>
 
-      <p id="limits-note" data-i18n="limitsNote">Każda grupa ma jedną wspólną sesję dziennie. Minutnik działa też w tle. Zmiana limitu obowiązuje od następnej sesji.</p>
+      <p id="limits-note" data-i18n="limitsNote">Strony w grupie dzielą dzienny limit. Czas liczy się tylko w aktywnej karcie. Minutnik zatrzymuje się po przejściu poza grupę, zmianie aplikacji, zablokowaniu ekranu lub 60 s bezczynności. Po powrocie rusza sam. Zmiana limitu obowiązuje od następnej sesji.</p>
 
       <fieldset>
         <legend data-i18n="waitTitle">Czas przed wejściem na portal</legend>
@@ -113,7 +113,7 @@
           <input id="wait-seconds" type="number" min="0" step="1" required aria-describedby="wait-note">
           <span>s</span>
         </label>
-        <p id="wait-note" data-i18n="waitNote">Dotyczy wszystkich grup czasowych. Przy 0 przycisk jest dostępny od razu. Kliknięcie uruchamia minutnik.</p>
+        <p id="wait-note" data-i18n="waitNote">Czekasz tylko przed pierwszym wejściem do danej grupy w ciągu dnia. Ustaw 0, żeby od razu pokazać przycisk.</p>
       </fieldset>
     </form>
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readSites, portalUrl, newSession, readLimits, readWaitSeconds, sessionState } from '../model.mjs';
+import { readSites, portalUrl, newSession, readLimits, readWaitSeconds, sessionState, remainingTime } from '../model.mjs';
 import { makeBook } from '../book.mjs';
 
 const sites = readSites({ block: 'wyborcza.pl', short: 'https://www.onet.pl/sport\nexample.com', long: 'gazeta.pl' });
@@ -18,7 +18,7 @@ assert.ok(book.pages[0].startsWith('Raz\n\nDwa'));
 assert.equal(book.pages[1], 'słowo');
 assert.throws(() => makeBook('Pusty.txt', '   '), /pusty/);
 const nearMidnight = new Date(2026, 10, 19, 23, 57).getTime();
-assert.equal(newSession('long', nearMidnight).endAt, +new Date(2026, 10, 20));
+assert.equal(remainingTime(newSession('long', nearMidnight), nearMidnight), 15 * 60_000);
 assert.equal(sessionState(newSession('long', nearMidnight), +new Date(2026, 10, 20)), 'ready');
 
 function event() {
@@ -31,6 +31,7 @@ function storage() {
       return Object.fromEntries([keys].flat().map(key => [key, structuredClone(data[key])]));
     },
     async set(values) { Object.assign(data, structuredClone(values)); },
+    async clear() { for (const key of Object.keys(data)) delete data[key]; },
     async remove(keys) { for (const key of [keys].flat()) delete data[key]; },
   };
 }
@@ -46,6 +47,9 @@ const tabs = new Map([
   [3, 'https://allowed.example.org/'],
 ]);
 const alarms = new Map();
+let activeTab = 1;
+let focused = true;
+let idle = 'active';
 const getURL = path => 'chrome-extension://test/' + path;
 globalThis.chrome = {
   permissions: { async contains(details) { requested.push(details); return nextAllowed; } },
@@ -56,19 +60,31 @@ globalThis.chrome = {
     async setTitle() {},
   },
   storage: { local: storage(), session: storage(), onChanged: event() },
+  windows: {
+    onFocusChanged: event(), WINDOW_ID_NONE: -1,
+    async getLastFocused() { return { id: 1, focused }; },
+  },
+  idle: {
+    onStateChanged: event(), setDetectionInterval(seconds) { assert.equal(seconds, 60); },
+    async queryState(seconds) { assert.equal(seconds, 60); return idle; },
+  },
   tabs: {
-    onRemoved: event(), onUpdated: event(), onActivated: event(),
-    async query() { return Promise.all(Array.from(tabs.keys(), id => this.get(id))); },
+    onRemoved: event(), onUpdated: event(), onActivated: event(), onReplaced: event(),
+    async query({ active } = {}) {
+      if (active) return tabs.has(activeTab) ? [await this.get(activeTab)] : [];
+      return Promise.all(Array.from(tabs.keys(), id => this.get(id)));
+    },
     async get(id) {
       if (!tabs.has(id)) throw new Error('No tab');
       const value = tabs.get(id);
-      return typeof value === 'string' ? { id, url: permissions ? value : undefined } : { id, ...value };
+      return { id, active: activeTab === id, ...(typeof value === 'string' ? { url: permissions ? value : undefined } : value) };
     },
     async update(id, { url }) { tabs.set(id, url); },
   },
   alarms: {
     onAlarm: event(),
     async create(name, props) { alarms.set(name, props.when); },
+    async get(name) { if (alarms.has(name)) return { scheduledTime: alarms.get(name) }; },
     async clear(name) { return alarms.delete(name); },
   },
   declarativeNetRequest: {
@@ -99,7 +115,7 @@ assert.equal(tabs.get(3), 'https://allowed.example.org/');
 
 const updateUrl = (id, url, change = { url }) => {
   tabs.set(id, url);
-  chrome.tabs.onUpdated.fn(id, change, { id, url });
+  chrome.tabs.onUpdated.fn(id, change, { id, active: id === activeTab, url });
 };
 const flush = () => send({ type: 'show' }, 'reader.html?site=wykop.pl', 99);
 updateUrl(1, 'https://www.wykop.pl/link/123');
@@ -119,10 +135,15 @@ const onet = 'reader.html?site=onet.pl#https://onet.pl/';
 assert.equal((await send({ type: 'show' }, onet, 4)).readyAt, now + 30_000);
 now += 30_000;
 assert.equal((await send({ type: 'enter' }, onet, 4)).url, 'https://onet.pl/');
+activeTab = 4;
 updateUrl(4, 'https://onet.pl/');
 await flush();
 assert.equal(tabs.get(4), 'https://onet.pl/', 'A running timed session must still allow the site');
-now += 600_000;
+for (let tick = 0; tick < 20; tick++) {
+  now += 30_000;
+  chrome.alarms.onAlarm.fn({ name: 'session-badge' });
+  await flush();
+}
 updateUrl(4, 'https://onet.pl/nowa');
 await flush();
 assert.equal(tabs.get(4), getURL('reader.html?site=onet.pl#https://onet.pl/nowa'));
@@ -259,3 +280,124 @@ assert.equal(duplicate, undefined);
 assert.deepEqual({ ...savedQuote, id: undefined }, { ...quote, id: undefined });
 assert.deepEqual(await send({ type: 'remove-quote', id: savedQuote.id }, 'reader.html#quotes'), {});
 assert.deepEqual((await chrome.storage.local.get('quotes')).quotes, []);
+
+// A shared allowance follows the foreground tab across sites and windows.
+const grouped = readSites({ short: 'x.com twitter.com web.telegram.org', long: 'example.org', block: 'wykop.pl' });
+await send({ type: 'save-sites', sites: grouped, limits: { short: 1, long: 15 }, waitSeconds: 0 }, 'options.html');
+const accessNow = async group => (await chrome.storage.local.get('access')).access[group];
+const balance = async (group = 'short') => remainingTime(await accessNow(group), now);
+async function activate(id) {
+  activeTab = id;
+  chrome.tabs.onActivated.fn({ tabId: id });
+  await flush();
+}
+async function setFocus(value) {
+  focused = value;
+  chrome.windows.onFocusChanged.fn(value ? 1 : -1);
+  await flush();
+}
+async function setIdle(value) {
+  idle = value;
+  chrome.idle.onStateChanged.fn(value);
+  await flush();
+}
+const twitter = 'reader.html?site=twitter.com#https://twitter.com/';
+await send({ type: 'show' }, twitter, 5);
+assert.equal((await send({ type: 'enter' }, twitter, 5)).url, 'https://twitter.com/');
+now += 5_000;
+assert.equal(await balance(), 60_000, 'No charge until a portal is foregrounded');
+tabs.set(5, 'https://mobile.x.com/feed');
+tabs.set(6, 'https://web.telegram.org/');
+tabs.set(7, 'https://work.example.net/');
+await activate(5);
+assert.equal(badge, '1');
+now += 10_000;
+await activate(7);
+assert.equal(await balance(), 50_000);
+assert.equal(badge, '');
+assert.equal((await accessNow('short')).runningSince, null);
+assert.ok(temporary.some(rule => rule.condition.requestDomains.includes('x.com')));
+now += 180_000;
+await activate(6);
+assert.equal(await balance(), 50_000, 'Time in another tab must not cost any minutes');
+assert.equal((await accessNow('short')).domain, 'web.telegram.org');
+now += 4_000;
+await activate(5);
+now += 6_000;
+await setFocus(false);
+now += 600_000;
+await setFocus(true);
+assert.equal(await balance(), 40_000, 'Two tabs in a group charge once, other apps are free');
+now += 2_000;
+await setIdle('idle');
+now += 100_000;
+await setIdle('locked');
+now += 60_000;
+await setIdle('active');
+assert.equal(await balance(), 38_000, 'No charge when locked or idle');
+now += 1_000;
+tabs.set(5, { url: undefined });
+chrome.tabs.onUpdated.fn(5, { status: 'loading' }, { id: 5, active: true });
+await flush();
+now += 70_000;
+assert.equal(await balance(), 37_000, 'Leaving for a URL without host permission pauses the timer');
+await activate(6);
+now += 2_000;
+tabs.delete(6);
+activeTab = 7;
+chrome.tabs.onRemoved.fn(6);
+await flush();
+now += 80_000;
+assert.equal(await balance(), 35_000, 'Closing a tab pauses the timer');
+await send({ type: 'show' }, timed, 8);
+assert.ok((await send({ type: 'enter' }, timed, 8)).url);
+tabs.set(8, 'https://example.org/');
+await activate(8);
+now += 5_000;
+tabs.set(5, 'https://x.com/');
+await activate(5);
+assert.equal(await balance('long'), 895_000);
+assert.equal(await balance(), 35_000);
+now += 5_000;
+await activate(7);
+assert.equal(await balance('long'), 895_000, 'Only the focused group can spend its balance');
+assert.equal(await balance(), 30_000);
+await activate(5);
+now += 30_000;
+chrome.alarms.onAlarm.fn({ name: 'session-badge' });
+await flush();
+assert.equal(await balance(), 0);
+assert.equal(tabs.get(5), getURL('reader.html?site=x.com#https://x.com/'));
+assert.equal(tabs.get(8), 'https://example.org/');
+assert.equal((await send({ type: 'show' }, twitter, 5)).used, true);
+console.log('PASS — focus, URL without permission, groups, idle, lock, close, resume, exact expiry');
+
+await activate(8);
+now += 30_000;
+chrome.alarms.onAlarm.fn({ name: 'session-badge' });
+await flush();
+const atCheckpoint = await balance('long');
+await chrome.storage.session.clear();
+now += 600_000;
+chrome.runtime.onStartup.fn();
+await flush();
+assert.equal(await balance('long'), atCheckpoint, 'Restart preserves the last checkpoint without charging offline time');
+now += 1_800_000;
+await setFocus(false);
+assert.ok(atCheckpoint - await balance('long') <= 30_000, 'Do not bill an entire sleep gap');
+now = +new Date(2026, 10, 21, 0, 0, 0);
+chrome.alarms.onAlarm.fn({ name: 'session-badge' });
+await flush();
+assert.equal(tabs.get(8), getURL('reader.html?site=example.org#https://example.org/'));
+assert.equal(temporary.length, 0);
+assert.equal((await send({ type: 'show' }, twitter, 5)).readyAt, now);
+console.log('PASS — restart, sleep and midnight while paused');
+
+const legacy = { day: '2026-11-21', startAt: now - 60_000, endAt: now + 240_000, minutes: 5, domain: 'x.com', closed: false };
+await chrome.storage.local.set({ access: { short: legacy, long: { ...legacy, endAt: now - 1, closed: true } } });
+chrome.runtime.onInstalled.fn();
+await flush();
+now += 90_000;
+assert.equal(await balance(), 240_000, 'Retain the unused portion from the previous release');
+assert.equal((await send({ type: 'show' }, timed, 8)).used, true, 'An already exhausted group stays closed');
+console.log('PASS — legacy allowance migration');

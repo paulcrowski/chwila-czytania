@@ -80,9 +80,24 @@ textarea {
 .popup main { width: auto; padding: 1rem 1.1rem; }
 .popup h1 { font: 650 1.1rem/1.25 system-ui, sans-serif; margin: 0 0 0.75rem; }
 .sessions { list-style: none; padding: 0; margin: 0 0 0.85rem; }
-.sessions li { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
-.sessions strong, .sessions span { display: block; }
-.sessions span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sessions li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.35rem;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.sessions span { color: var(--accent); }
+.sessions .timer-details { grid-column: 1 / -1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sessions small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .popup-actions { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.45rem; }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
 #site-state { color: var(--muted); }
