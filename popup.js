@@ -1,4 +1,4 @@
-import { EMPTY_SITES, MINUTES, domainOrigins, groupFor, inDomain, normalizeDomain, sessionState } from './model.mjs';
+import { EMPTY_SITES, MINUTES, domainOrigins, groupFor, inDomain, normalizeDomain, remainingTime, sessionState } from './model.mjs';
 import { readingSummary } from './reading-progress.mjs';
 import { appError, checkResponse, errorText, localizeDocument, translator } from './i18n.mjs';
 
@@ -33,9 +33,8 @@ function domainFromTab(url) {
   }
 }
 
-function ruleLabel(group) {
+function ruleLabel(group, minutes = settings.limits?.[group] ?? MINUTES[group]) {
   if (group === 'block') return t('block');
-  const minutes = settings.limits?.[group] ?? MINUTES[group];
   return t(({ short: 'group1', long: 'group2' })[group] ?? group) + ' · ' + minutes + ' min';
 }
 
@@ -120,18 +119,25 @@ function render() {
   const rows = [];
   for (const group of Object.keys(MINUTES)) {
     const session = access[group];
-    if (!sites[group]?.length || sessionState(session, now) !== 'active') continue;
+    const state = sessionState(session, now);
+    if (state === 'ready') continue;
     const minutes = session.minutes ?? MINUTES[group];
-
-    const remaining = Math.ceil((session.endAt - now) / 1000);
-    const elapsed = Math.max(0, Math.floor((now - (session.startAt ?? session.endAt - minutes * 60_000)) / 1000));
+    const remaining = state === 'used' ? 0 : Math.ceil(remainingTime(session, now) / 1000);
+    const used = minutes * 60 - remaining;
     const row = document.createElement('li');
     const title = document.createElement('strong');
+    const indicator = document.createElement('span');
     const timer = document.createElement('span');
-    const domain = sites[group].includes(session.domain) ? session.domain : sites[group][0];
-    title.textContent = t('sessionTitle', domain, minutes);
-    timer.textContent = t('timerDetails', format(remaining), format(elapsed));
-    row.append(title, timer);
+    title.textContent = ruleLabel(group, minutes);
+    indicator.textContent = t(state === 'used' ? 'timerUsed' : session.runningSince == null ? 'timerPaused' : 'timerRunning');
+    timer.className = 'timer-details';
+    timer.textContent = t('timerDetails', format(remaining), format(used));
+    row.append(title, indicator, timer);
+    if (sites[group]?.length) {
+      const domains = document.createElement('small');
+      domains.textContent = domains.title = sites[group].join(', ');
+      row.append(domains);
+    }
     rows.push(row);
   }
   list.replaceChildren(...rows);

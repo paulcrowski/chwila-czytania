@@ -18,11 +18,15 @@ Reguły obejmują także subdomeny. Możesz dodać kilka domen po przecinku lub 
 | Reguła | Co się dzieje po otwarciu strony |
 | --- | --- |
 | **Zawsze blokuj** | Czytnik otwiera się od razu. |
-| **Limit dzienny** | Najpierw otwiera się czytnik. Po ustawionym czasie możesz kliknąć **Otwórz portal**, żeby uruchomić minutnik. |
+| **Limit dzienny** | Przy pierwszym wejściu do grupy danego dnia otwiera się czytnik. Po ustawionym czasie możesz kliknąć **Otwórz portal**. |
 
-Możesz ustawić cztery grupy z własnymi limitami. Grupy 3 i 4 są zwinięte pod **Więcej grup limitów**. Domeny w jednej grupie dzielą jedną sesję dziennie. Domyślne limity to 10 i 15 minut, a domyślny czas oczekiwania to 30 sekund. Przy 0 sekundach przycisk **Otwórz portal** jest dostępny od razu.
+Możesz ustawić cztery grupy z własnymi limitami. Grupy 3 i 4 znajdziesz pod **Więcej grup limitów**. Pierwsze dwie grupy mają domyślnie 10 i 15 minut. Zmiana limitu obowiązuje od następnej sesji. Domyślnie na przycisk **Otwórz portal** czekasz 30 sekund. Przy 0 sekundach jest dostępny od razu.
 
-Czas sesji na portalu biegnie także w tle. Pod ikoną dodatku widać pozostały czas, a po upływie limitu otwarte strony z tej grupy wracają do czytnika.
+Strony w grupie dzielą dzienny limit. Jeśli z 15 minut wykorzystasz 4, przejdziesz do poczty na pół godziny i wrócisz, nadal masz 11 minut. Przejście na inną stronę z tej samej grupy zużywa ten sam limit.
+
+Minutnik liczy czas tylko w aktywnej karcie okna, w którym pracujesz. Zatrzymuje się po przejściu poza grupę, zmianie aplikacji lub zablokowaniu ekranu. Dzięki uprawnieniu Chrome `idle` zatrzymuje się też po 60 sekundach bezczynności komputera. Po powrocie na stronę rusza automatycznie.
+
+Podczas odliczania ikona pokazuje pozostałe minuty. Kliknij ją, żeby sprawdzić stan minutnika, wykorzystany i pozostały czas każdej rozpoczętej dziś grupy. Po wyczerpaniu limitu otwarte strony z tej grupy wracają do czytnika.
 
 ## Własna książka i cytaty
 

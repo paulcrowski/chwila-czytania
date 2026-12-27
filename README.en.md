@@ -18,11 +18,15 @@ Rules cover subdomains. Enter several domains separated by commas, or use **Add 
 | Rule | What happens when you open a site |
 | --- | --- |
 | **Always block** | The reader opens immediately. |
-| **Daily limit** | The reader opens first. After the configured wait, click **Open site** to start the timer. |
+| **Daily limit** | The reader opens on your first visit to a group each day. After the configured wait, click **Open site**. |
 
-You can set four groups with custom limits. Groups 3 and 4 are collapsed under **More limit groups**. Sites in the same group share one session per day. The default limits are 10 and 15 minutes, with a 30-second wait. Set the wait to 0 seconds to make **Open site** available immediately.
+You can set four groups with custom limits. Find groups 3 and 4 under **More limit groups**. The first two groups default to 10 and 15 minutes. Limit changes apply to the next session. The default wait is 30 seconds. Set it to 0 to make **Open site** available immediately.
 
-The site timer keeps running in the background. Click the extension icon to see the remaining time. When the timer runs out, open sites in that group return to the reader.
+Sites in a group share a daily limit. If you use 4 of your 15 minutes, switch to email for half an hour and come back, you still have 11 minutes. Switching to another site in the same group uses the same limit.
+
+Only the active tab in the focused window counts. The timer pauses when you leave the group, switch apps or lock the screen. Chrome’s `idle` permission also lets the timer pause after 60 seconds of computer inactivity. It resumes automatically when you return to the site.
+
+The extension icon shows the minutes left while a timer is running. Click it to see the status, time used and time left for each group you’ve opened today. When a group reaches its limit, open sites in that group return to the reader.
 
 ## Your books and quotes
 

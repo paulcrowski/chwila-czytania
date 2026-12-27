@@ -99,7 +99,7 @@ function renderAccess() {
     } else if (openFailed) {
       access.textContent = t('tryOpenAgain');
     } else {
-      access.textContent = t(result.endAt ? 'alreadyActive' : 'timeOnClick', domain, result.minutes);
+      access.textContent = t(result.unlocked ? 'alreadyActive' : 'timeOnClick', domain, result.minutes);
     }
   } else {
     portal.hidden = true;

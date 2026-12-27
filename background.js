@@ -1,6 +1,7 @@
 import {
   DEFAULT_WAIT_SECONDS, BUCKETS, EMPTY_SITES, MINUTES, domainOrigins, groupFor, inDomain, newSession, normalizeDomain, portalUrl,
   readLimits, readSites, readWaitSeconds, readerPath, redirectRules, sessionState,
+  CHECKPOINT_MS, remainingTime, syncSession,
 } from './model.mjs';
 import { appError, translator } from './i18n.mjs';
 import { addReadingProgress, MAX_READING_SLICE_MS } from './reading-progress.mjs';
@@ -8,37 +9,46 @@ import { addReadingProgress, MAX_READING_SLICE_MS } from './reading-progress.mjs
 const dnr = chrome.declarativeNetRequest;
 const local = chrome.storage.local;
 const session = chrome.storage.session;
-const alarmName = group => 'access-' + group;
 const BADGE_ALARM = 'session-badge';
+const IDLE_SECONDS = 60;
+const groups = Object.keys(MINUTES);
 const allowId = group => 1000 + BUCKETS[group];
 let pending = Promise.resolve();
+let nearExpiry;
 
 function queue(operation) {
-  const result = pending.then(operation);
+  const result = pending.then(() => operation());
   pending = result.catch(() => {});
   return result;
 }
 
 chrome.runtime.onInstalled.addListener(() => queue(restoreTabs).catch(console.error));
 chrome.runtime.onStartup.addListener(() => queue(restoreTabs).catch(console.error));
+chrome.idle.setDetectionInterval(IDLE_SECONDS);
+chrome.idle.onStateChanged.addListener(() => queue(refresh).catch(console.error));
+chrome.windows.onFocusChanged.addListener(() => queue(refresh).catch(console.error));
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === BADGE_ALARM || alarm.name.startsWith('access-')) {
-    queue(refresh).catch(console.error);
+    queue(() => refresh(true)).catch(console.error);
   }
 });
 // Network rules cover requests. Tab events also catch restored or cached pages
 // and navigations within a site that do not make a main-frame request.
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
-  if ((change.url || change.status === 'complete') && isWebUrl(tab.url)) {
-    queue(() => checkTab(tabId)).catch(console.error);
-  }
+  // Chrome withholds the URL when leaving for a site without host access.
+  if (!change.url && !change.status) return;
+  if (tab.active || isWebUrl(tab.url)) queue(() => checkTab(tabId)).catch(console.error);
 });
 chrome.tabs.onActivated.addListener(({ tabId }) => queue(() => checkTab(tabId)).catch(console.error));
+chrome.tabs.onReplaced.addListener(tabId => queue(() => checkTab(tabId)).catch(console.error));
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.language) queue(refresh).catch(console.error);
+  if (area === 'local' && changes.language) queue(() => refresh(true)).catch(console.error);
 });
 chrome.tabs.onRemoved.addListener(tabId => {
-  queue(() => session.remove(['gate-' + tabId, 'reading-document-' + tabId])).catch(console.error);
+  queue(async () => {
+    await session.remove(['gate-' + tabId, 'reading-document-' + tabId]);
+    await refresh();
+  }).catch(console.error);
 });
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id) return false;
@@ -48,11 +58,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
-async function refresh() {
+async function refresh(force = false) {
   const { sites = EMPTY_SITES, access = {}, limits = MINUTES, waitSeconds = DEFAULT_WAIT_SECONDS } =
     await local.get(['sites', 'access', 'limits', 'waitSeconds']);
   const configured = { ...EMPTY_SITES, ...sites };
-  await syncAllowRules(configured, access);
+  if (force || groups.some(group => access[group] && !access[group].closed)) {
+    await syncAllowRules(configured, access, force);
+  }
   return { sites: configured, access, limits: { ...MINUTES, ...limits }, waitSeconds };
 }
 
@@ -64,67 +76,91 @@ async function replaceRedirects(sites) {
   });
 }
 
-async function syncAllowRules(sites, access) {
+async function foregroundHost() {
+  const [window, state] = await Promise.all([
+    chrome.windows.getLastFocused().catch(() => undefined),
+    chrome.idle.queryState(IDLE_SECONDS),
+  ]);
+  if (!window?.focused || window.state === 'minimized' || state !== 'active') return;
+  const [tab] = await chrome.tabs.query({ active: true, windowId: window.id });
+  if (isWebUrl(tab?.url)) return new URL(tab.url).hostname.replace(/\.$/, '');
+}
+
+async function syncAllowRules(sites, access, force = false) {
   const now = Date.now();
+  const [host, { timersInitialized }] = await Promise.all([foregroundHost(), session.get('timersInitialized')]);
+  const expired = [];
+  let changed = false;
+  for (const group of groups) {
+    const current = access[group];
+    if (!current || current.closed) continue;
+    const domain = host && sites[group].find(item => inDomain(host, item));
+    const updated = syncSession(current, now, domain, timersInitialized);
+    if (updated === current) continue;
+    access[group] = updated;
+    changed = true;
+    if (updated.closed) expired.push(...sites[group]);
+  }
+  if (!changed && !force && timersInitialized) return;
+  if (changed) await local.set({ access });
+  // storage.session survives service worker restarts but not browser restarts.
+  if (!timersInitialized) await session.set({ timersInitialized: true });
+
   const previous = await dnr.getSessionRules();
   const allowed = [];
-  for (const group of Object.keys(MINUTES)) {
+  for (const group of groups) {
     const current = access[group];
     if (sessionState(current, now) === 'active' && sites[group].length) {
-      await chrome.alarms.create(alarmName(group), { when: current.endAt });
       allowed.push({
         id: allowId(group),
         priority: 2,
         action: { type: 'allow' },
         condition: { requestDomains: sites[group], resourceTypes: ['main_frame'] },
       });
-    } else {
-      await chrome.alarms.clear(alarmName(group));
     }
   }
 
-  const managed = previous.filter(rule => Object.keys(MINUTES).some(group => allowId(group) === rule.id));
-  await dnr.updateSessionRules({ removeRuleIds: managed.map(rule => rule.id), addRules: allowed });
-
-  await updateBadge(sites, access, now);
-
-  for (const group of Object.keys(MINUTES)) {
-    const current = access[group];
-    if (current && !current.closed && sessionState(current, now) !== 'active') {
-      await returnToReading(sites[group]);
-      current.closed = true;
-      await local.set({ access });
-    }
+  const managed = previous.filter(rule => groups.some(group => allowId(group) === rule.id));
+  if (allowed.length !== managed.length || allowed.some(rule => {
+    const prior = managed.find(other => other.id === rule.id);
+    return prior?.condition.requestDomains.join() !== rule.condition.requestDomains.join();
+  })) {
+    await dnr.updateSessionRules({ removeRuleIds: managed.map(rule => rule.id), addRules: allowed });
   }
+  await updateBadge(access, now);
+  await returnToReading(expired);
 }
 
-async function updateBadge(sites, access, now) {
-  const endTimes = Object.keys(MINUTES)
-    .filter(group => sites[group].length && sessionState(access[group], now) === 'active')
-    .map(group => access[group].endAt);
-
-  if (!endTimes.length) {
+async function updateBadge(access, now) {
+  const open = groups.map(group => access[group]).filter(item => sessionState(item, now) === 'active');
+  const running = open.find(item => item.runningSince != null);
+  const remaining = remainingTime(running, now);
+  clearTimeout(nearExpiry);
+  if (open.length) {
+    // Paused groups keep their allow rules only until the local day ends.
+    const midnight = new Date(now).setHours(24, 0, 0, 0);
+    const when = running ? Math.min(midnight, running.runningSince + CHECKPOINT_MS, now + remaining) : midnight;
+    await chrome.alarms.create(BADGE_ALARM, { when });
+    // Chrome can throttle alarms shorter than 30 s. Keep the alarm as backup.
+    if (when - now < CHECKPOINT_MS) {
+      nearExpiry = setTimeout(() => queue(() => refresh(true)).catch(console.error), Math.max(0, when - Date.now()));
+      nearExpiry.unref?.();
+    }
+  } else {
     await chrome.alarms.clear(BADGE_ALARM);
+  }
+
+  if (!running) {
     await chrome.action.setBadgeText({ text: '' });
     await chrome.action.setTitle({ title: 'Chwila czytania' });
     return;
   }
 
-  const remaining = Math.min(...endTimes) - now;
   const minutes = Math.ceil(remaining / 60_000);
   await chrome.action.setBadgeBackgroundColor({ color: '#30523b' });
   await chrome.action.setBadgeText({ text: String(minutes) });
   const { language } = await local.get('language');
   await chrome.action.setTitle({ title: translator(language)('badgeTime', minutes) });
-
-  // Alarms can run at most twice per minute. Line up the badge with the next
-  // whole-minute change, while the separate access alarm handles expiration.
-  const untilChange = remaining - (minutes - 1) * 60_000;
-  if (minutes > 1) {
-    await chrome.alarms.create(BADGE_ALARM, { when: now + Math.max(30_000, untilChange + 1) });
-  } else {
-    await chrome.alarms.clear(BADGE_ALARM);
-  }
 }
 
 function isWebUrl(url) {
@@ -156,14 +192,14 @@ async function returnToReading(domains) {
 }
 
 async function checkTab(tabId) {
+  const { sites, access } = await refresh();
   const tab = await chrome.tabs.get(tabId).catch(() => undefined);
   if (!isWebUrl(tab?.url)) return;
-  const { sites = EMPTY_SITES, access = {} } = await local.get(['sites', 'access']);
   await redirectTab(tab, blockedDomains(sites, access));
 }
 
 async function restoreTabs() {
-  const { sites, access } = await refresh();
+  const { sites, access } = await refresh(true);
   await returnToReading(blockedDomains(sites, access));
 }
 
@@ -176,7 +212,7 @@ async function saveSiteConfiguration(config, sites, limits, waitSeconds = config
     await replaceRedirects(previous);
     throw error;
   }
-  await syncAllowRules(sites, access);
+  await syncAllowRules(sites, access, true);
   await returnToReading(blockedDomains(sites, access));
 }
 
@@ -294,7 +330,7 @@ async function handle(message, sender) {
       await recordPortalOpening().catch(console.error);
       return { url: target };
     }
-    return { group, readyAt: now, endAt: access[group].endAt, minutes: usedMinutes };
+    return { group, readyAt: now, unlocked: true, minutes: usedMinutes };
   }
 
   const gateKey = 'gate-' + tabId;
@@ -308,9 +344,9 @@ async function handle(message, sender) {
     throw appError('gateNotReady');
   }
 
-  access[group] = { ...newSession(group, now, minutes), startAt: now, domain, minutes };
+  access[group] = newSession(group, now, minutes, domain);
   await local.set({ access });
-  await syncAllowRules(sites, access);
+  await syncAllowRules(sites, access, true);
   await session.remove(gateKey);
   await recordPortalOpening().catch(console.error);
   return { url: target };
