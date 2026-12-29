@@ -54,6 +54,7 @@ globalThis.chrome = {
   },
 };
 await import('../reader.js?immediate');
+assert.equal(element('#portal-site').textContent, 'example.org');
 assert.equal(element('#enter').hidden, false);
 assert.equal(element('#enter').disabled, false);
 assert.equal(element('#enter').textContent, 'Otwórz portal');
@@ -70,9 +71,12 @@ element('#next').listeners.click();
 assert.equal(chrome.storage.local.saved.samplePage, 1);
 elements.clear();
 duration = 120;
+visited = undefined;
 await import('../reader.js?delayed');
 assert.equal(element('#enter').disabled, true);
 assert.equal(element('#enter').textContent, 'Otwórz za 120 s');
+element('#next').listeners.click();
+assert.equal(element('#enter').disabled, true);
 now += 60_000;
 changeLanguage('en');
 await new Promise(resolve => setImmediate(resolve));
@@ -87,6 +91,8 @@ now += 1000;
 tick();
 assert.equal(element('#enter').disabled, false);
 assert.equal(element('#enter').textContent, 'Open site');
+assert.equal(visited, undefined);
+assert.equal(messages.filter(message => message === 'show').length, 2);
 console.log('PASS — visible countdown and button with no automatic navigation');
 
 const book = {
@@ -111,7 +117,17 @@ assert.equal(chrome.storage.local.saved.page, 2);
 elements.clear();
 globalThis.location.search = '';
 await import('../reader.js?resume');
+assert.equal(element('#enter').hidden, true);
 assert.equal(element('#page').textContent, '3 / 3');
 assert.equal(element('#chapter').value, 2);
 assert.equal(element('#text').children[0].textContent, 'Następny rozdział');
 console.log('PASS — chapter jump and restored progress');
+
+location.search = '?site=example.org';
+for (const result of [{ group: 'block' }, { group: 'short', used: true, minutes: 25 }, {}]) {
+  elements.clear();
+  chrome.runtime.sendMessage = async () => result;
+  await import('../reader.js?access=' + (result.group ?? 'missing'));
+  assert.equal(element('#enter').hidden, true);
+}
+console.log('PASS — no site button for permanent blocks, used limits or removed rules');

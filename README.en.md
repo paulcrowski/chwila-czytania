@@ -18,7 +18,7 @@ Rules cover subdomains. Enter several domains separated by commas, or use **Add 
 | Rule | What happens when you open a site |
 | --- | --- |
 | **Always block** | The reader opens immediately. |
-| **Daily limit** | The reader opens on your first visit to a group each day. After the configured wait, click **Open site**. |
+| **Daily limit** | The reader opens on your first visit to a group each day. A countdown stays beside your reading progress as you scroll. When **Open site** appears, click it or keep reading. |
 
 You can set four groups with custom limits. Find groups 3 and 4 under **More limit groups**. The first two groups default to 10 and 15 minutes. Limit changes apply to the next session. The default wait is 30 seconds. Set it to 0 to make **Open site** available immediately.
 
