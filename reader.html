@@ -11,7 +11,11 @@
 <body class="reader-page">
   <div id="scroll-progress" aria-hidden="true" hidden></div>
   <main>
-    <p id="reading-pace" class="reading-pace"></p>
+    <div class="reading-bar">
+      <p id="reading-pace" class="reading-pace"></p>
+      <span id="portal-site"></span>
+      <button id="enter" type="button" hidden aria-describedby="access" data-i18n="openSite">Otwórz portal</button>
+    </div>
     <header>
       <span>Chwila czytania</span>
       <a href="options.html" target="_blank" rel="noopener" data-i18n="settings">Ustawienia</a>
@@ -35,7 +39,6 @@
     </details>
     <section id="portal" class="portal" hidden aria-label="Dostęp do strony" data-i18n-aria-label="siteAccess">
       <p id="access" aria-live="polite"></p>
-      <button id="enter" type="button" hidden data-i18n="openSite">Otwórz portal</button>
     </section>
     <div id="chapter-picker" class="chapter-picker" hidden>
       <label for="chapter" data-i18n="chapters">Rozdziały</label>

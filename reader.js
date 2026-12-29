@@ -27,7 +27,10 @@ const next = document.querySelector('#next');
 const portal = document.querySelector('#portal');
 const access = document.querySelector('#access');
 const enter = document.querySelector('#enter');
+const portalSite = document.querySelector('#portal-site');
 const domain = new URLSearchParams(location.search).get('site');
+portalSite.textContent = domain ?? '';
+if (domain) enter.title = domain;
 let accessResult;
 let countdown;
 let checkFailed = false;
@@ -74,36 +77,37 @@ function loadBook(showQuotes = false) {
 
 function renderAccess() {
   clearTimeout(countdown);
-  enter.hidden = true;
   if (!domain) return;
-  portal.hidden = false;
   const result = accessResult;
+  let message = '';
+  let caption = '';
   if (checkFailed) {
-    access.textContent = t('refreshReader');
+    message = t('refreshReader');
   } else if (!result) {
-    access.textContent = t('checkingAccess');
+    message = t('checkingAccess');
   } else if (result.error) {
-    access.textContent = errorText(t, result);
+    message = errorText(t, result);
   } else if (result.group === 'block') {
-    access.textContent = domain + ' · ' + t('permanentBlock');
+    message = domain + ' · ' + t('permanentBlock');
   } else if (result.used) {
-    access.textContent = t('dailyUsed', domain, result.minutes);
+    message = t('dailyUsed', domain, result.minutes);
   } else if (result.readyAt !== undefined) {
     const seconds = Math.max(0, Math.ceil((result.readyAt - Date.now()) / 1000));
-    enter.hidden = false;
     enter.disabled = opening || seconds > 0;
-    enter.textContent = seconds ? t('openAfter', seconds) : t('openSite');
+    caption = seconds ? t('openAfter', seconds) : t('openSite');
     if (seconds) {
-      access.textContent = t('readFirst', domain);
+      message = t('readFirst', domain);
       countdown = setTimeout(renderAccess, 250);
     } else if (openFailed) {
-      access.textContent = t('tryOpenAgain');
+      message = t('tryOpenAgain');
     } else {
-      access.textContent = t(result.unlocked ? 'alreadyActive' : 'timeOnClick', domain, result.minutes);
+      message = t(result.unlocked ? 'alreadyActive' : 'timeOnClick', domain, result.minutes);
     }
-  } else {
-    portal.hidden = true;
   }
+  portal.hidden = !message;
+  enter.hidden = !caption;
+  if (enter.textContent !== caption) enter.textContent = caption;
+  if (access.textContent !== message) access.textContent = message;
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {

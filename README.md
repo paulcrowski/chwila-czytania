@@ -18,7 +18,7 @@ Reguły obejmują także subdomeny. Możesz dodać kilka domen po przecinku lub 
 | Reguła | Co się dzieje po otwarciu strony |
 | --- | --- |
 | **Zawsze blokuj** | Czytnik otwiera się od razu. |
-| **Limit dzienny** | Przy pierwszym wejściu do grupy danego dnia otwiera się czytnik. Po ustawionym czasie możesz kliknąć **Otwórz portal**. |
+| **Limit dzienny** | Przy pierwszym wejściu do grupy danego dnia otwiera się czytnik. Podczas przewijania widzisz odliczanie obok postępu książki. Gdy pojawi się **Otwórz portal**, możesz kliknąć przycisk albo czytać dalej. |
 
 Możesz ustawić cztery grupy z własnymi limitami. Grupy 3 i 4 znajdziesz pod **Więcej grup limitów**. Pierwsze dwie grupy mają domyślnie 10 i 15 minut. Zmiana limitu obowiązuje od następnej sesji. Domyślnie na przycisk **Otwórz portal** czekasz 30 sekund. Przy 0 sekundach jest dostępny od razu.
 
